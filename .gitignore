@@ -1,0 +1,6 @@
+shorts/*/*.wav
+shorts/*/*.mp4
+shorts/*/list.txt
+shorts/*/still_*.png
+shorts/*/timing.json
+__pycache__/

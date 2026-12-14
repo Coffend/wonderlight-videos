@@ -1,0 +1,211 @@
+"""Wonderlight Shorts drawing + assembly helpers.
+
+Frames are RGB uint8 numpy arrays, 1080x1920, 30 fps. Draw shapes with cv2 (LINE_AA),
+text with text_layer()/paste()/pop(). Every scene function is fn(t) -> frame.
+"""
+import math, os, json, random, subprocess
+import numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont
+
+W, H, FPS = 1080, 1920, 30
+FONTS = "/usr/share/fonts/truetype/google-fonts/"
+FB = FONTS + "Poppins-Bold.ttf"
+FM = FONTS + "Poppins-Medium.ttf"
+L = cv2.LINE_AA
+
+# ---------- series styles (header label + palette) ----------
+SERIES = {
+    "how-it-works": {"label": "HOW IT WORKS", "bg": [(0, '#070f26'), (1, '#16295a')], "accent": '#4fb0ff'},
+    "history":      {"label": "HISTORY'S WEIRDEST", "bg": [(0, '#1e140b'), (1, '#4a3320')], "accent": '#f0c27a'},
+    "money":        {"label": "MONEY IN 60 SECONDS", "bg": [(0, '#06180f'), (1, '#0f3a26')], "accent": '#5fe39a'},
+    "nature":       {"label": "NATURE'S WHY", "bg": [(0, '#0a1f14'), (1, '#1e4a2e')], "accent": '#9be36b'},
+    "space":        {"label": "SPACE FACTS", "bg": [(0, '#05040f'), (1, '#1a1440')], "accent": '#b49bff'},
+    "body":         {"label": "YOUR AMAZING BODY", "bg": [(0, '#1f0a14'), (1, '#4a1e33')], "accent": '#ff8fb1'},
+}
+
+def clamp(x, a=0, b=1): return max(a, min(b, x))
+def ease(x): x = clamp(x); return 1 - (1 - x) ** 3
+def back(x):
+    x = clamp(x); c = 1.70158; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
+def lerp(a, b, t): return a + (b - a) * t
+def lerpc(a, b, t): return tuple(int(lerp(a[i], b[i], t)) for i in range(3))
+def hexc(h): h = h.lstrip('#'); return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+
+def gradient(stops):
+    """Vertical gradient. stops = [(pos 0..1, '#hex'), ...]"""
+    ys = np.linspace(0, 1, H); img = np.zeros((H, 3), np.float32)
+    for c in range(3):
+        img[:, c] = np.interp(ys, [s[0] for s in stops], [hexc(s[1])[c] for s in stops])
+    return np.repeat(img[:, None, :], W, axis=1).astype(np.uint8)
+
+def blend(a, b, t): return cv2.addWeighted(a, 1 - t, b, t, 0)
+
+_tc = {}
+def text_layer(s, size, color=(255, 255, 255), font=FB, stroke=0, scol=(0, 0, 0), maxw=920):
+    """Wrapped, centered RGBA text image (cached)."""
+    key = (s, size, color, font, stroke, scol, maxw)
+    if key in _tc: return _tc[key]
+    f = ImageFont.truetype(font, size)
+    lines, cur = [], ''
+    for w in s.split():
+        t = (cur + ' ' + w).strip()
+        if f.getlength(t) > maxw and cur: lines.append(cur); cur = w
+        else: cur = t
+    lines.append(cur)
+    lh = int(size * 1.18)
+    wd = int(max(f.getlength(l) for l in lines)) + stroke * 2 + 8
+    ht = lh * len(lines) + stroke * 2 + 10
+    im = Image.new('RGBA', (wd, ht), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for i, l in enumerate(lines):
+        d.text(((wd - f.getlength(l)) / 2, stroke + i * lh), l, font=f, fill=tuple(color) + (255,),
+               stroke_width=stroke, stroke_fill=tuple(scol) + (255,))
+    a = np.array(im); _tc[key] = a; return a
+
+def paste(fr, rgba, cx, cy, op=1.0, sc=1.0):
+    if op <= 0.01: return
+    if abs(sc - 1) > 0.01:
+        rgba = cv2.resize(rgba, (max(1, int(rgba.shape[1] * sc)), max(1, int(rgba.shape[0] * sc))))
+    h, w = rgba.shape[:2]; x0, y0 = int(cx - w / 2), int(cy - h / 2)
+    xa, ya, xb, yb = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
+    if xa >= xb or ya >= yb: return
+    sub = rgba[ya - y0:yb - y0, xa - x0:xb - x0]
+    a = sub[..., 3:4].astype(np.float32) / 255 * op
+    roi = fr[ya:yb, xa:xb].astype(np.float32)
+    fr[ya:yb, xa:xb] = (roi * (1 - a) + sub[..., :3] * a).astype(np.uint8)
+
+def pop(fr, rgba, cx, cy, t, t0, dur=0.35, t1=None):
+    """Pop-in at t0 (scale + fade); optional fade-out ending at t1."""
+    if t < t0: return
+    p = (t - t0) / dur; op = clamp(p * 1.6)
+    if t1 is not None and t > t1 - 0.2: op *= clamp((t1 - t) / 0.2)
+    paste(fr, rgba, cx, cy, op, lerp(0.8, 1.0, back(p)))
+
+def _glow_sprite(r=60):
+    s = r * 4; yy, xx = np.mgrid[-s:s, -s:s].astype(np.float32)
+    return np.clip(1 - np.sqrt(xx ** 2 + yy ** 2) / s, 0, 1) ** 2.2
+GLOW = _glow_sprite()
+
+def add_glow(fr, cx, cy, radius, col, strength=0.8):
+    size = int(radius * 8)
+    if size < 4: return
+    g = cv2.resize(GLOW, (size, size)); x0, y0 = int(cx - size / 2), int(cy - size / 2)
+    xa, ya, xb, yb = max(0, x0), max(0, y0), min(W, x0 + size), min(H, y0 + size)
+    if xa >= xb or ya >= yb: return
+    sub = g[ya - y0:yb - y0, xa - x0:xb - x0][..., None] * strength
+    roi = fr[ya:yb, xa:xb].astype(np.float32)
+    fr[ya:yb, xa:xb] = np.clip(roi + sub * np.array(col, np.float32), 0, 255).astype(np.uint8)
+
+def glow_circle(fr, cx, cy, r, col):
+    if r < 1: return
+    add_glow(fr, cx, cy, r, col, 0.9); cv2.circle(fr, (int(cx), int(cy)), int(r), col, -1, L)
+
+def header(fr, label, op=1.0):
+    pill = text_layer(label, 40, (255, 255, 255), FB); h, w = pill.shape[:2]
+    ov = fr.copy()
+    cv2.rectangle(ov, (540 - w // 2 - 34, 112), (540 + w // 2 + 34, 188), (0, 0, 0), -1, L)
+    cv2.addWeighted(ov, 0.35 * op, fr, 1 - 0.35 * op, 0, fr)
+    paste(fr, pill, 540, 152, op)
+
+def caption(fr, s, t, t0, t1=None, col=(255, 255, 255)):
+    """Bottom caption at y=1520 (safe from Shorts UI)."""
+    pop(fr, text_layer(s, 66, col, FB, stroke=7, scol=(10, 12, 30)), 540, 1520, t, t0, 0.3, t1)
+
+def captions_for(fr, t, scene_timing):
+    cs = scene_timing['caps']
+    for j, (c, t0) in enumerate(cs):
+        t1 = cs[j + 1][1] if j + 1 < len(cs) else None
+        if c: caption(fr, c, t, t0, t1)
+
+GROUND = 1180
+def _hy(x):
+    d = abs(x - 540); w = clamp((d - 120) / 160); w = w * w * (3 - 2 * w)
+    return GROUND + w * (35 * math.sin(x / 150) + 14 * math.sin(x / 57) + 10)
+HILLS = np.array([[x, int(_hy(x))] for x in range(0, 1081, 10)] + [[1080, 1920], [0, 1920]], np.int32)
+HEAD = (540, 1034)
+def person(fr, col, x=540, g=GROUND, s=1.0):
+    P = lambda a, b: (int(x + a * s), int(g - b * s))
+    cv2.line(fr, P(0, 60), P(-16, 4), col, int(13 * s), L); cv2.line(fr, P(0, 60), P(16, 4), col, int(13 * s), L)
+    cv2.line(fr, P(-16, 4), P(-28, 4), col, int(11 * s), L); cv2.line(fr, P(16, 4), P(28, 4), col, int(11 * s), L)
+    cv2.line(fr, P(0, 114), P(0, 58), col, int(22 * s), L)
+    cv2.line(fr, P(0, 108), P(-22, 66), col, int(10 * s), L); cv2.line(fr, P(0, 108), P(22, 66), col, int(10 * s), L)
+    cv2.circle(fr, P(0, 146), int(21 * s), col, -1, L)
+def hills(fr, col=(12, 22, 40), with_person=True):
+    cv2.fillPoly(fr, [HILLS], col, L)
+    if with_person: person(fr, col)
+
+def sparkle(fr, cx, cy, R, col):
+    pts = [[cx + R * np.sign(math.cos(a)) * abs(math.cos(a)) ** 3, cy + R * np.sign(math.sin(a)) * abs(math.sin(a)) ** 3]
+           for a in np.linspace(0, 2 * math.pi, 64, endpoint=False)]
+    cv2.fillPoly(fr, [np.array(pts, np.int32)], col, L)
+
+def end_card(t, bg):
+    """Standard last scene: Follow Wonderlight."""
+    fr = (bg.astype(np.uint16) * 6 // 10).astype(np.uint8)
+    sparkle(fr, 540, 620, 90 * ease(t / 0.5), (255, 226, 160))
+    pop(fr, text_layer('Follow', 68, (255, 255, 255), FB), 540, 780, t, 0.15)
+    pop(fr, text_layer('WONDERLIGHT', 118, (255, 214, 140), FB, stroke=6, scol=(30, 20, 60), maxw=1060), 540, 910, t, 0.35)
+    pop(fr, text_layer('for something new every day.', 56, (230, 230, 255), FM), 540, 1040, t, 0.6)
+    return fr
+
+# ---------- voice ----------
+VOICE, SPEED = 'af_heart', 1.08   # locked channel narrator (user approved)
+
+def make_voice(short_dir, model_dir='/tmp/kokoro'):
+    """script.json: {"scenes": [[[caption, spoken], ...], ...]}  -> vo{i}.wav + timing.json"""
+    import soundfile as sf
+    from kokoro_onnx import Kokoro
+    k = Kokoro(f'{model_dir}/kokoro-v1.0.int8.onnx', f'{model_dir}/voices-v1.0.bin')
+    sc = json.load(open(f'{short_dir}/script.json'))['scenes']
+    SR, out = 24000, []
+    for si, chunks in enumerate(sc):
+        t = 0.5 if si == 0 else 0.35
+        parts, caps = [np.zeros(int(SR * t))], []
+        for cap, say in chunks:
+            a, _ = k.create(say or cap, voice=VOICE, speed=SPEED, lang='en-us')
+            caps.append([cap, round(t, 2)]); parts += [a, np.zeros(int(SR * 0.25))]
+            t += len(a) / SR + 0.25
+        dur = max(t + 0.45, 3.0)
+        audio = np.concatenate(parts); audio = np.pad(audio, (0, int(SR * dur) - len(audio)))
+        sf.write(f'{short_dir}/vo{si}.wav', audio, SR)
+        out.append({'dur': round(dur, 3), 'caps': caps})
+    json.dump(out, open(f'{short_dir}/timing.json', 'w'))
+    return out
+
+# ---------- music ----------
+CHORDSETS = {
+    'bright': [[48, 55, 64, 71], [45, 52, 60, 67], [41, 48, 57, 64], [43, 50, 59, 66]],
+    'warm':   [[45, 52, 60, 64], [41, 48, 57, 60], [48, 55, 64, 67], [43, 50, 59, 62]],
+    'dreamy': [[50, 57, 66, 69], [47, 54, 62, 66], [43, 50, 59, 62], [45, 52, 61, 64]],
+}
+def make_music(path, D, mood='bright', seed=0):
+    import wave
+    SR = 44100; t = np.arange(int(SR * D)) / SR; out = np.zeros_like(t)
+    n = lambda m: 440 * 2 ** ((m - 69) / 12); chords = CHORDSETS[mood]; seg = 4.0
+    rng = random.Random(seed); pat = [rng.choice([0, 1, 2, 3]) for _ in range(8)]
+    for k in range(int(D / seg) + 1):
+        c = chords[k % 4]; s0 = k * seg
+        m = (t >= s0 - 0.5) & (t < s0 + seg + 0.8); tt = t[m] - s0
+        env = np.clip(tt / 0.8 + 0.6, 0, 1) * np.clip((seg + 0.8 - tt) / 1.0, 0, 1)
+        for note in c:
+            for det in (-0.12, 0.12):
+                f = n(note) + det
+                out[m] += 0.05 * env * (np.sin(2 * np.pi * f * tt) + 0.25 * np.sin(4 * np.pi * f * tt))
+        for j in range(16):
+            st = s0 + j * 0.25; note = c[pat[j % 8]] + 12
+            mm = (t >= st) & (t < st + 1.2); x = t[mm] - st
+            out[mm] += 0.06 * np.exp(-x * 5) * np.sin(2 * np.pi * n(note) * x) * np.clip(x / 0.005, 0, 1)
+    out *= np.clip((D - t) / 2.5, 0, 1) * np.clip(t / 0.3, 0, 1)
+    out = out / np.abs(out).max() * 0.55; pcm = (out * 32767).astype(np.int16)
+    with wave.open(path, 'wb') as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(np.stack([pcm, pcm], 1).tobytes())
+
+# ---------- rendering ----------
+def render_scene(fn, dur, out):
+    tmp = out[:-4] + '.tmp.mp4'
+    p = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
+                          '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast',
+                          '-pix_fmt', 'yuv420p', tmp], stdin=subprocess.PIPE)
+    for f in range(int(round(dur * FPS))): p.stdin.write(fn(f / FPS).tobytes())
+    p.stdin.close()
+    if p.wait() == 0: os.replace(tmp, out)
+    else: raise RuntimeError('ffmpeg failed for ' + out)

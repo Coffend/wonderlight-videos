@@ -1,0 +1,47 @@
+"""Render a Short:  python pipeline/render.py shorts/<slug> [still i:t ...]
+
+shorts/<slug>/scenes.py must define  build(TM) -> list of scene functions fn(t)->frame
+(one per entry in timing.json; the last should be lib.end_card) and MOOD ('bright'|'warm'|'dreamy').
+Writes videos/<slug>.mp4.
+"""
+import sys, os, json, importlib.util, subprocess
+from concurrent.futures import ProcessPoolExecutor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lib
+
+def load(short_dir):
+    spec = importlib.util.spec_from_file_location('scenes', os.path.join(short_dir, 'scenes.py'))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    TM = json.load(open(os.path.join(short_dir, 'timing.json')))
+    return m, TM
+
+def _one(args):
+    short_dir, i = args
+    m, TM = load(short_dir); fns = m.build(TM)
+    lib.render_scene(fns[i], TM[i]['dur'], os.path.join(short_dir, f'part{i}.mp4'))
+    return i
+
+def main():
+    d = sys.argv[1].rstrip('/'); slug = os.path.basename(d)
+    m, TM = load(d)
+    if len(sys.argv) > 2 and sys.argv[2] == 'still':
+        from PIL import Image
+        fns = m.build(TM)
+        for spec in sys.argv[3:]:
+            i, t = spec.split(':'); Image.fromarray(fns[int(i)](float(t))).save(f'{d}/still_{i}_{t}.png')
+        return
+    assert len(m.build(TM)) == len(TM), 'one scene function per timing entry'
+    with ProcessPoolExecutor(2) as ex: list(ex.map(_one, [(d, i) for i in range(len(TM))]))
+    D = round(sum(s['dur'] for s in TM), 3)
+    lib.make_music(f'{d}/music.wav', D, getattr(m, 'MOOD', 'bright'), seed=hash(slug) % 1000)
+    open(f'{d}/list.txt', 'w').write(''.join(f"file 'part{i}.mp4'\n" for i in range(len(TM))))
+    run = lambda *a: subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *a], check=True)
+    run(*sum([['-i', f'{d}/vo{i}.wav'] for i in range(len(TM))], []), '-filter_complex', f'concat=n={len(TM)}:v=0:a=1', f'{d}/vo.wav')
+    run('-f', 'concat', '-safe', '0', '-i', f'{d}/list.txt', '-c', 'copy', f'{d}/v.mp4')
+    os.makedirs('videos', exist_ok=True)
+    run('-i', f'{d}/v.mp4', '-i', f'{d}/vo.wav', '-i', f'{d}/music.wav', '-filter_complex',
+        '[1:a]aresample=44100,volume=1.6[v];[2:a]volume=0.22[m];[v][m]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]',
+        '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-ar', '44100', '-c:a', 'aac', '-b:a', '192k', '-shortest', f'videos/{slug}.mp4')
+    print('wrote', f'videos/{slug}.mp4', D, 's')
+
+if __name__ == '__main__': main()

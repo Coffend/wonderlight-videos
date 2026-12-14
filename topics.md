@@ -1,0 +1,6 @@
+# Topics already made (newest last). Never repeat one.
+
+| Date | Series | Slug | Topic |
+|---|---|---|---|
+| 2026-12-14 | how-it-works | 2026-12-14-why-is-the-sky-blue | Why is the sky blue? (Rayleigh scattering) |
+| 2026-12-14 | nature | 2026-12-14-why-are-flamingos-pink | Why are flamingos pink? (carotenoids in diet) |
