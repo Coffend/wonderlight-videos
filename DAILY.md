@@ -5,6 +5,8 @@ with a friendly AI narrator. The owner wants it hands-off, so each run must fini
 
 ## Steps
 
+0. If `topics.md` already has a row with today's date (America/Chicago), a Short was already made
+   today: stop, post nothing, and send no message.
 1. `sh pipeline/setup.sh` (installs the narrator voice).
 2. Read `topics.md`. Pick a NEW topic. Rotate series so the same series never runs two days in a row:
    how-it-works, history, money, nature, space, body (see `SERIES` in `pipeline/lib.py`).
