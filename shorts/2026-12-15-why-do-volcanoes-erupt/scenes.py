@@ -4,6 +4,8 @@ from lib3d import *
 
 MOOD = 'upbeat'; MUSIC_VOL = 0.2
 SAME_VIEW = {2}   # shot 2 continues shot 1's cutaway view
+SFX = [(5, 1, 'boom')]   # boom on the 2nd caption of scene 5
+SFX_VOL = 0.55
 ST = SERIES['how-it-works']
 SKY = gradient([(0, '#5ec8ff'), (0.55, '#bfe9ff'), (1, '#e9f8ff')])
 DEEP = gradient([(0, '#1a1033'), (1, '#3b1d4f')])
@@ -47,12 +49,11 @@ def island_scene(fr, cam, t, extra=()):
 def s0(t):
     fr = SKY.copy(); k = ease(t / 1.2)
     cam = Cam(orbit((0, 1.0, 0), lerp(14, 9.5, k), lerp(-35, 10, k), lerp(28, 16, k)), (0, 1.1, 0))
-    puffs = [obj(rock((230, 230, 235), 10 + i, 0.25 + 0.06 * i, 0, 0.3), (0.1 * math.sin(i), 2.2 + ((t * 0.6 + i * 0.35) % 1.4), 0), (0, t, 0),
-                 0.7 + ((t * 0.6 + i * 0.35) % 1.4) * 0.6) for i in range(4)]
-    island_scene(fr, cam, t, puffs)
+    island_scene(fr, cam, t)
+    smoke_column(fr, cam, (0, 2.0, 0), t + 3, rate=4, life=2.4, rise=0.9, grow=0.45, r0=0.22, col=(236, 236, 242), alpha=0.7, drift=(0.3, 0, 0), seed=1)
     header(fr, ST['label'], clamp(t / 0.3))
-    pop(fr, text_layer('Why do volcanoes', 88, (255, 255, 255), FB, stroke=8, scol=(20, 30, 60)), 540, 1330, t, 0.3)
-    pop(fr, text_layer('ERUPT?', 230, LAVA2, FB, stroke=12, scol=(90, 25, 10)), 540, 1520, t, 0.8, 0.45)
+    pop(fr, text_layer('Why do some volcanoes', 70, (255, 255, 255), FB, stroke=8, scol=(20, 30, 60), maxw=1040), 540, 1330, t, 0.3)
+    pop(fr, text_layer('EXPLODE?', 165, LAVA2, FB, stroke=12, scol=(90, 25, 10)), 540, 1520, t, 0.8, 0.45)
     return fr
 
 
@@ -62,8 +63,8 @@ TOP = 1.0                     # ground surface height
 VS = 0.95                     # volcano scale
 CRATER_Y = TOP + 1.8 * VS     # crater floor height
 CHAMBER_Y = -1.0
-LAYERS = [('#62cf72', 0.22), ('#a8744a', 0.75), ('#7d5136', 0.9), ('#4d3a3a', 1.1)]
-CUT_FACE = hexc('#8e6247')
+LAYERS = [('#62cf72', 0.22), ('#a8744a', 0.75), ('#7d5136', 0.9), ('#4d3a3a', 1.1), ('#3a2b2f', 1.4), ('#2b2026', 2.2)]
+CUT_FACE = hexc('#5e3a2c')
 
 def half_volcano():
     prof = [(3.0, 0), (2.3, 0.55), (1.5, 1.25), (0.8, 1.95), (0.55, 2.05), (0.32, 1.8)]
@@ -108,21 +109,23 @@ TOP_DECOR = [obj(tree(i, 0.7), (x, TOP, z)) for i, (x, z) in enumerate([(-2.6, -
 for i in range(len(CHAMBER.c)): CHAMBER.c[i] = LAVA if i % 3 else LAVA2
 CHAMBER.e[:] = True
 
+PIPE = cylinder(LAVA, 0.17, 1.0, 10)
+for _i in range(len(PIPE.c)): PIPE.c[_i] = LAVA if _i % 2 else LAVA2
+PIPE.e[:] = True
 def magma_box(y0, y1, w=0.34):
-    m = box(LAVA, w, 1, 0.12); m.e[:] = True
-    return obj(m, (0, (y0 + y1) / 2, 0.03), (0, 0, 0), (1, max(0.001, y1 - y0), 1), casts=False)
+    return obj(PIPE, (0, y0, 0), (0, 0, 0), (w / 0.34, max(0.001, y1 - y0), w / 0.34), casts=False)
 
 def cutaway(fr, t, chamber=1.0, pipe=0.0, extra=(), push=0.0):
     """Steady front view of the cutaway. push 0..1 = slow dolly-in."""
     tgt = (0.15, 0.35, -0.6)
-    cam = Cam(orbit(tgt, lerp(10.6, 9.4, push), 24, 13), tgt, fov=50)
+    cam = Cam(orbit(tgt, lerp(12.2, 11.2, push), 22, 13), tgt, fov=50)
     objs, bottom = ground_slab()
     objs += TOP_DECOR
     objs.append(obj(HALF_VOLC, (0, TOP, 0)))
     objs.append(obj(CHAMBER, (0, CHAMBER_Y, 0), (0, 0, 0), (1.7 * chamber, 0.7 * chamber, 0.28), casts=False))
     if pipe > 0:
         y0 = CHAMBER_Y + 0.4; objs.append(magma_box(y0, lerp(y0, CRATER_Y, pipe)))
-        if pipe >= 1: objs.append(magma_box(CRATER_Y - 0.05, CRATER_Y + 0.08, 0.6))
+        if pipe >= 1: objs.append(obj(xform(icosphere(LAVA2, 1, 1.0), scale=(0.3, 0.12, 0.3)), (0, CRATER_Y, 0), casts=False))
     objs += list(extra)
     render(fr, cam, objs)
     return cam
@@ -142,7 +145,7 @@ def s2(t, TM):
     fr = DEEP.copy(); motes(fr, t, 2, 45, (255, 150, 70))
     pipe = ease((t - 0.3) / 1.6)
     y0 = CHAMBER_Y + 0.4; top = lerp(y0, CRATER_Y, pipe)
-    blobs = [blob(i, 0.2, y0 + ((t * 0.5 + i / 5) % 1.0) * (top - y0)) for i in range(5)] if pipe > 0.15 else []
+    blobs = [blob(i, 0.13, y0 + ((t * 0.5 + i / 5) % 1.0) * (top - y0)) for i in range(5)] if pipe > 0.15 else []
     cam = cutaway(fr, t, 1.0 + 0.03 * math.sin(t * 5), pipe, blobs, push=0.5 + 0.25 * ease(t / TM['dur']))
     if t > TM['caps'][-1][1]:
         a = ease((t - TM['caps'][-1][1]) / 0.3)
@@ -153,20 +156,28 @@ def s2(t, TM):
 BOTTLE = merge(lathe([(0.55, 0), (0.6, 0.15), (0.6, 1.3), (0.35, 1.7), (0.2, 1.95), (0.2, 2.15)], 10, hexc('#4cc47a')),
                xform(cylinder(hexc('#ff4d5e'), 0.24, 0.18, 10), (0, 2.12, 0)),
                lathe([(0.625, 0.5), (0.625, 1.0)], 10, hexc('#ffffff'), cap_bottom=False, cap_top=False))
-TABLE = box(hexc('#ffb3d1'), 8, 0.24, 5)
+TABLE = box(hexc('#ffc2da'), 30, 0.24, 30)
 def s3(t, TM):
     fr = POP.copy()
-    shake = math.sin(t * 38) * 0.35 * clamp((t - 0.3) / 0.3) * (1 - clamp((t - 2.6) / 0.4))
-    cam = Cam((0, 1.2, 5.2), (0, 1.0, 0))
-    s = bounce(t / 0.6)
+    shake = (0.16 * math.sin(t * 13) + 0.05 * math.sin(t * 21 + 1)) * ease((t - 0.4) / 0.4) * (1 - ease((t - 2.7) / 0.5))
+    cam = Cam((0, 1.25, 6.4), (0, 1.05, 0))
+    s = lerp(0.88, 1.0, ease(t / 0.4))
     motes(fr, t, 5, 30, (255, 235, 245), True, (6, 16))
-    objs = [obj(TABLE, (0, -0.12, 0)), obj(BOTTLE, (0, 0, 0), (0, t * 1.5, shake), s * 1.25)]
-    rng = random.Random(4)
-    for i in range(18):
-        ph = rng.random(); p = ((t * 0.9 + ph) % 1.0)
-        bb = icosphere((255, 255, 255), 0, 0.06 + 0.05 * rng.random()); bb.e[:] = True
-        objs.append(obj(bb, (rng.uniform(-0.4, 0.4) + shake * p * 2, 0.2 + p * 2.6, 0.75), (0, 0, 0), s, casts=False))
-    render(fr, cam, objs)
+    bot = obj(BOTTLE, (0, 0, 0), (0, t * 1.5, shake), s * 1.25)
+    render(fr, cam, [obj(TABLE, (0, -0.12, 0)), bot])
+    # fizz seen through the glass: soft bubbles drawn only inside the bottle's silhouette
+    mask = np.zeros_like(fr); render(mask, cam, [(lathe([(0.5, 0.2), (0.52, 1.25), (0.28, 1.65)], 10, (255, 255, 255)), (0, 0, 0), (0, t * 1.5, shake), s * 1.25, False)], ambient=1, diffuse=0, shadows=False)
+    inside = (mask[:, :, 0] > 128) & (fr[:, :, 1].astype(int) > fr[:, :, 0].astype(int) + 25)
+    fizz = fr.copy(); rng = random.Random(4)
+    for i in range(26):
+        ph = rng.random(); p = ((t * 0.7 + ph) % 1.0); x = rng.uniform(-0.38, 0.38)
+        r3 = (0.035 + 0.04 * rng.random()) * (0.6 + 0.6 * p)
+        ang = shake; px, py = x * math.cos(ang) - (0.25 + p * 1.3) * math.sin(ang), x * math.sin(ang) + (0.25 + p * 1.3) * math.cos(ang)
+        c = cam.project(np.array([[px * s * 1.25, py * s * 1.25, 0.62]], np.float32))[0]
+        rp = max(2, int(cam.f * r3 * s * 1.25 / c[2]))
+        cv2.circle(fizz, (int(c[0]), int(c[1])), rp, (225, 255, 235), 3, L)
+        cv2.circle(fizz, (int(c[0] - rp * 0.3), int(c[1] - rp * 0.3)), max(1, rp // 3), (255, 255, 255), -1, L)
+    fr[inside] = (fr[inside] * 0.35 + fizz[inside] * 0.65).astype(np.uint8)
     if 0.3 < t < 2.9:
         for sgn in (-1, 1):
             for k in range(3):
@@ -180,19 +191,28 @@ def s4(t, TM):
     for i in range(6):
         p = (t * 0.32 + i / 6) % 1.0
         bb = icosphere((255, 240, 220), 1, 1.0); bb.e[:] = True
-        bubbles.append(obj(bb, (0, y0 + p * (CRATER_Y - y0), 0.16), (0, 0, 0), (0.04 + 0.16 * p ** 1.3) * (0.4 if t < 0.3 else 1), casts=False))
-    cutaway(fr, t, 1.0, 1.0, bubbles, push=0.75 + 0.25 * ease(t / TM['dur']))
-    if t > 0.5:
-        paste(fr, text_layer('less pressure', 50, (180, 220, 255), FB, stroke=5, scol=(10, 10, 30)), 250, 960, clamp((t - 0.5) / 0.3))
-        paste(fr, text_layer('bigger bubbles', 50, LAVA2, FB, stroke=5, scol=(10, 10, 30)), 840, 1020, clamp((t - 1.2) / 0.3))
+        bubbles.append(obj(bb, (0, y0 + p * (CRATER_Y - 0.25 - y0), 0.16), (0, 0, 0), (0.03 + 0.125 * p ** 1.3) * (0.4 if t < 0.3 else 1), casts=False))
+    cam = cutaway(fr, t, 1.0, 1.0, bubbles, push=0.75 + 0.25 * ease(t / TM['dur']))
+    def callout(txt, col, at3d, lx, ly, a):
+        if a <= 0: return
+        pt = cam.project(np.array([at3d], np.float32))[0]
+        ov = fr.copy(); cv2.line(ov, (int(lx), int(ly)), (int(pt[0]), int(pt[1])), col, 5, L)
+        cv2.circle(ov, (int(pt[0]), int(pt[1])), 9, col, -1, L); cv2.addWeighted(ov, a, fr, 1 - a, 0, fr)
+        img = text_layer(txt, 48, col, FB, stroke=6, scol=(10, 10, 30))
+        cx = clamp(lx, img.shape[1] / 2 + 24, W - img.shape[1] / 2 - 24)
+        paste(fr, img, cx, ly - 52, a)
+    callout('less pressure', (180, 220, 255), (-0.2, (CHAMBER_Y + CRATER_Y) / 2 + 0.6, 0.1), 250, 720, clamp((t - 0.5) / 0.3))
+    callout('bigger bubbles', LAVA2, (0.2, CRATER_Y - 0.45, 0.16), 830, 460, clamp((t - 1.2) / 0.3))
     header(fr, ST['label']); kinetic_captions(fr, t, TM); return fr
 
 random.seed(11)
 CHUNKS = [(random.uniform(-1, 1), random.uniform(4.5, 7.5), random.uniform(-1, 1), random.uniform(0.12, 0.3), i) for i in range(22)]
 def s5(t, TM):
     fr = SKY.copy(); tb = TM['caps'][-1][1]
-    rumble = 0.05 * clamp(t / 1.5) if t < tb else 0.18 * math.exp(-(t - tb) * 1.5)
-    cam = Cam(orbit((0, 1.2, 0), lerp(10, 12.5, ease((t - tb) / 0.8)) if t > tb else 10, 15, 10), (0, 1.6 if t > tb else 1.2, 0), shake=rumble, seed=int(t * 30))
+    rumble = 0.11 * ease(t / tb) if t < tb else 0.18 * math.exp(-(t - tb) * 1.5)
+    sh = rumble * np.array([math.sin(t * 9) + 0.5 * math.sin(t * 14 + 2), math.sin(t * 7 + 1) + 0.5 * math.sin(t * 12), 0])
+    tgt_y = lerp(1.2, 1.6, ease((t - tb) / 0.6)) if t > tb else 1.2
+    cam = Cam(orbit((0, 1.2, 0), lerp(8.9, 12.5, ease((t - tb) / 0.8)) if t > tb else lerp(10.5, 8.9, ease(t / tb)), 15, 10), np.array((0, tgt_y, 0)) + sh)
     extra = []
     if t > tb:
         d = t - tb
@@ -200,28 +220,39 @@ def s5(t, TM):
             y = 2.0 + vy * d - 4.9 * d * d
             if y < 0: continue
             c = rock(LAVA if i % 2 else LAVA2, 40 + i, r, 0, 0.35); c.e[:] = True
-            extra.append(obj(c, (vx * 2.2 * d, y, vz * 2.2 * d), (d * 5, d * 3, 0)))
-        for i in range(6):
-            a = rock((90, 85, 95) if i % 2 else (130, 125, 135), 60 + i, 0.6, 1, 0.25)
-            extra.append(obj(a, (0.5 * math.sin(i * 1.7), 2.3 + d * (1.3 + 0.25 * i), 0.5 * math.cos(i * 1.7)), (0, d, 0), (0.6 + d * 0.9) * bounce(d / 0.5)))
+            extra.append(obj(c, (vx * 2.2 * d, y, vz * 2.2 * d), (d * 5, d * 3, 0), casts=False))
+        rng = random.Random(3)
+        for k in range(int(d * 14)):                     # lava fountain keeps going
+            rng.seed(500 + k); born = k / 14; a_ = d - born
+            vx, vz, vy = rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(3.2, 5.0)
+            y = 2.0 + vy * a_ - 4.9 * a_ * a_
+            if y < 1.6: continue
+            c = rock(LAVA if k % 2 else LAVA2, 140 + k % 9, rng.uniform(0.08, 0.16), 0, 0.35); c.e[:] = True
+            extra.append(obj(c, (vx * a_, y, vz * a_), (a_ * 4, a_ * 3, 0), casts=False))
     island_scene(fr, cam, t, extra)
+    if t < tb:
+        smoke_column(fr, cam, (0, 2.05, 0), t, rate=3 + 4 * t / tb, life=1.6, rise=0.9, grow=0.35, r0=0.15, col=(200, 198, 205), alpha=0.6, seed=4)
+        glow_at(fr, cam, (0, 2.1, 0), 110, (255, 140, 60), 0.25 + 0.45 * ease(t / tb) * (0.8 + 0.2 * math.sin(t * 9)))
     if t > tb:
-        glow_at(fr, cam, (0, 2.2, 0), 200, (255, 150, 60), 0.9 * math.exp(-(t - tb) * 1.2))
+        d = t - tb
+        smoke_column(fr, cam, (0, 2.3, 0), d, rate=7, life=2.6, rise=1.9, grow=0.75, r0=0.45, col=(92, 86, 96), alpha=0.9,
+                     drift=(0.35, 0, 0), seed=9, max_y=6.4)
+        glow_at(fr, cam, (0, 2.15, 0), 170, (255, 150, 60), 0.35 + 0.55 * math.exp(-d * 1.5))
         fl = clamp(1 - (t - tb) / 0.25)
         if fl > 0: fr[:] = cv2.addWeighted(fr, 1 - 0.75 * fl, np.full_like(fr, 255), 0.75 * fl, 0)
-        pop(fr, text_layer('BOOM!', 210, LAVA2, FB, stroke=12, scol=(90, 25, 10)), 540, 560, t, tb, 0.25)
+        pop(fr, text_layer('BOOM!', 200, LAVA2, FB, stroke=12, scol=(90, 25, 10)), 540, 1450, t, tb + 0.08, 0.25)
     header(fr, ST['label'])
-    kinetic_captions(fr, t, {'caps': [c for c in TM['caps'] if c[0] != 'BOOM!']})
+    kinetic_captions(fr, t, {'caps': [c for c in TM['caps'] if 'BOOM' not in c[0]], 'dur': TM['caps'][-1][1]})
     return fr
 
 STAR = star4(hexc('#ffd88a'), 1.0, 0.35)
 def s6(t):
     fr = gradient([(0, '#1b1450'), (1, '#3a2a7a')]); motes(fr, t, 6, 50, (255, 220, 150), True, (2, 6))
     cam = Cam((0, 0, 6), (0, 0, 0))
-    render(fr, cam, [obj(STAR, (0, 1.75, 0), (0.25, t * 2.2, 0), 1.1 * bounce(t / 0.6))], ambient=0.7, diffuse=0.45, shadows=False)
-    pop(fr, text_layer('Follow', 70, (255, 255, 255), FB), 540, 850, t, 0.2)
-    pop(fr, text_layer('WHYZZLE', 160, (255, 214, 140), FB, stroke=8, scol=(30, 20, 60)), 540, 990, t, 0.4)
-    pop(fr, text_layer('for something new every day.', 56, (220, 220, 255), FM), 540, 1120, t, 0.7)
+    render(fr, cam, [obj(STAR, (0, 1.05, 0), (0.25, t * 2.2, 0), 0.85 * bounce(t / 0.6))], ambient=0.7, diffuse=0.45, shadows=False)
+    pop(fr, text_layer('Follow', 70, (255, 255, 255), FB), 540, 920, t, 0.2)
+    pop(fr, text_layer('WHYZZLE', 160, (255, 214, 140), FB, stroke=8, scol=(30, 20, 60)), 540, 1060, t, 0.4)
+    pop(fr, text_layer('for something new every day.', 56, (220, 220, 255), FM), 540, 1190, t, 0.7)
     return fr
 
 def build(TM):

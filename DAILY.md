@@ -49,12 +49,42 @@ The flamingo and sky-blue folders are the OLD flat 2D style; don't imitate them.
   caption band around y 1400–1560.
 - Shots that continue the same view: list them in `SAME_VIEW = {i}` so there's no zoom-punch cut.
 - `casts=False` for the sea, floating bubbles/particles and anything that shouldn't throw shadows.
+- Smoke, steam and ash use `smoke_column()`/`puff()` (soft, see-through), never solid meshes.
+- Big payoff text ("BOOM!") goes in the caption band, never on top of the action it announces.
+- Callout labels get a leader line to what they name and stay fully on screen.
+- Bubbles/fizz inside a container stay inside its silhouette (see the volcano Short's soda bottle).
+- Facts: say "some" when it's only sometimes true (e.g. *some* volcanoes explode; others ooze).
+- Don't use whole-frame zoom/whip transitions (they move the header); just cut, and keep motion inside shots.
 
 7. `python3 pipeline/voice.py shorts/<slug>`, then stills:
-   `python3 pipeline/render.py shorts/<slug> still 0:2 1:3 ...` — LOOK at them (Read the PNGs),
-   including frames right before and after each cut. Fix every rule above. Then
-   `python3 pipeline/render.py shorts/<slug>` → `videos/<slug>.mp4` (~5 min), and check a few
-   frames of the final video with ffmpeg the same way.
+   `python3 pipeline/render.py shorts/<slug> still 0:2 1:3 ...` — LOOK at them (Read the PNGs).
+   Fix every rule above, then `python3 pipeline/render.py shorts/<slug>` → `videos/<slug>.mp4` (~5 min).
+
+## Review gate (required before posting; the owner asked for this)
+
+R1. `python3 pipeline/review.py videos/<slug>.mp4` — automatic checks (sudden jumps, flicker, black
+    frames, loudness, clipping, silences) + contact sheets in `/tmp/review/<slug>/`.
+    Fix every item in `problems` and re-render until it is empty.
+R2. Start THREE independent reviewers in parallel with the Agent tool (they must not be you: fresh
+    agents that never saw how the video was made). Give each the paths and its checklist, and ask for
+    ONLY JSON `{"verdict": "pass"|"fix", "issues": [{"t", "severity": "blocker"|"minor", "what", "suggested_fix"}]}`:
+    - **Visual reviewer** — sheet_*.png and cut_*.png (and full-size frames via ffmpeg): clipping,
+      floating, parts not lining up, things cut off at edges or covering the header, action hidden by
+      captions/big text, jumps/slides/flicker between consecutive frames, broken shapes, smoke that
+      looks solid, empty/cluttered shots, anything that reads as "cheap AI video".
+    - **Text reviewer** — same frames + script.json + timing.json + videos/<slug>.json: spelling,
+      captions match the script, readability on every background, natural word groups, labels,
+      title/description/tags.
+    - **Facts & audio reviewer** — web-search every claim (USGS/NASA/universities/encyclopedias),
+      measure audio with ffmpeg (≈ -14 LUFS, voice 8–15 dB over music, no clipping/dead air),
+      script tone (warm, playful, natural, not cringe).
+R3. Fix every **blocker** and every minor issue that is cheap to fix. Re-render, re-run R1, then run
+    ONE fresh visual+text reviewer on the new video. Repeat at most 3 rounds.
+R4. Post only when R1 is clean and the last reviewers report no blockers. If blockers remain after
+    3 rounds, do NOT post: push the work without the "Post Short" message and send the owner a short
+    note listing what's still wrong.
+R5. Add any lesson learned to the Quality rules above (one line), so it doesn't happen again.
+
 8. `videos/<slug>.json`: `{"title": "... #shorts" (≤ 90 chars, 1 emoji ok), "description": 2 sentences
    + "New Short every day. Stay curious. ✨" + 3–5 hashtags incl. #whyzzle, "tags": [5–8],
    "video": "videos/<slug>.mp4", "posted": false}`

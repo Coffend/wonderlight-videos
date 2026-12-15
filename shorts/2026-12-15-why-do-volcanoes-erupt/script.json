@@ -1,19 +1,19 @@
 {
  "series": "how-it-works",
  "hold": {
-  "5": 1.6
+  "5": 1.0
  },
  "scenes": [
   [
    [
     "",
-    "Ever wondered why volcanoes erupt?"
+    "Ever wondered why some volcanoes explode?"
    ]
   ],
   [
    [
-    "Deep underground, it's so hot that rock actually melts…",
-    "Deep underground, it's so hot that rock actually melts,"
+    "Deep underground, it's so hot that some rock actually melts…",
+    "Deep underground, it's so hot that some rock actually melts,"
    ],
    [
     "…into gooey, glowing magma!",
@@ -22,8 +22,8 @@
   ],
   [
    [
-    "Here's the fun part: magma is lighter than the rock around it…",
-    "Here's the fun part. Magma is lighter than the rock around it,"
+    "Magma is lighter than the rock around it…",
+    "Magma is lighter than the rock around it,"
    ],
    [
     "…so it squeezes its way up!",
@@ -32,8 +32,8 @@
   ],
   [
    [
-    "And it's packed with gas, just like a shaken-up soda.",
-    "And it's packed with gas, just like a shaken-up soda!"
+    "And here's the fun part: it's packed with gas, just like a shaken-up soda!",
+    "And here's the fun part. It's packed with gas, just like a shaken-up soda!"
    ]
   ],
   [
@@ -52,7 +52,7 @@
     "Until the rock on top just can't hold it anymore,"
    ],
    [
-    "BOOM!",
+    "…BOOM!",
     "and… boom!"
    ]
   ],

@@ -331,3 +331,41 @@ def motes(fr, t, seed=0, n=40, col=(255, 200, 120), up=True, size=(3, 8)):
         rr = max(1, int(r * (0.75 + 0.25 * math.sin(t * 2 + i))))
         if sum(col) < 600: cv2.circle(fr, (int(x), int(y)), rr * 2, tuple(int(c * 0.35) for c in col), -1, L)
         cv2.circle(fr, (int(x), int(y)), rr, col, -1, L)
+
+
+# ---------- soft effects (smoke, steam, ash) ----------
+_PUFF = None
+def puff(fr, cam, p, r, col=(240, 240, 245), alpha=0.8):
+    """Soft, semi-transparent round puff at 3D point p with world radius r (smoke/steam/ash)."""
+    global _PUFF
+    if _PUFF is None:
+        yy, xx = np.mgrid[-64:64, -64:64].astype(np.float32) / 64
+        d = np.sqrt(xx ** 2 + yy ** 2); _PUFF = np.clip(1 - d, 0, 1) ** 1.6
+    s = cam.project(np.array([p], np.float32))[0]
+    if s[2] < 0.1 or alpha <= 0.01: return
+    rp = int(cam.f * r / s[2] * 1.25)
+    if rp < 2: return
+    spr = cv2.resize(_PUFF, (2 * rp, 2 * rp))
+    x0, y0 = int(s[0]) - rp, int(s[1]) - rp
+    xa, ya, xb, yb = max(0, x0), max(0, y0), min(W, x0 + 2 * rp), min(H, y0 + 2 * rp)
+    if xa >= xb or ya >= yb: return
+    a = spr[ya - y0:yb - y0, xa - x0:xb - x0][..., None] * alpha
+    roi = fr[ya:yb, xa:xb].astype(np.float32)
+    fr[ya:yb, xa:xb] = (roi * (1 - a) + np.array(col, np.float32) * a).astype(np.uint8)
+
+
+def smoke_column(fr, cam, base, t, rate=3.0, life=2.2, rise=1.1, grow=0.5, r0=0.25, col=(235, 235, 240), alpha=0.75,
+                 drift=(0.25, 0, 0), seed=0, max_y=None):
+    """Continuous stream of puffs from base: each puff rises, grows and fades. Draw back-to-front."""
+    rng = random.Random(seed); out = []
+    k0 = int((t - life) * rate) - 1
+    for k in range(max(0, k0), int(t * rate) + 1):
+        born = k / rate; age = t - born
+        if age < 0 or age > life: continue
+        rng.seed(seed * 1000 + k); u = age / life
+        p = (base[0] + drift[0] * age + rng.uniform(-0.15, 0.15), base[1] + rise * age * (1 + 0.3 * rng.random()),
+             base[2] + drift[2] * age + rng.uniform(-0.15, 0.15))
+        if max_y is not None and p[1] > max_y: continue
+        out.append((p, r0 + grow * age, alpha * min(1, age / 0.25) * (1 - u) ** 1.3))
+    out.sort(key=lambda q: -cam.project(np.array([q[0]], np.float32))[0][2])
+    for p, r, a in out: puff(fr, cam, p, r, col, a)

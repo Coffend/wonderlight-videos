@@ -175,13 +175,13 @@ def make_voice(short_dir, model_dir='/tmp/kokoro'):
     js = json.load(open(f'{short_dir}/script.json')); sc = js['scenes']; hold = js.get('hold', {})
     SR, out = 24000, []
     for si, chunks in enumerate(sc):
-        t = 0.5 if si == 0 else 0.35
+        t = 0.35 if si == 0 else 0.15
         parts, caps = [np.zeros(int(SR * t))], []
         for cap, say in chunks:
             a = speak(k, say or cap)
             caps.append([cap, round(t, 2), round(len(a) / SR, 2)]); parts += [a, np.zeros(int(SR * GAP))]
             t += len(a) / SR + GAP
-        dur = max(t + 0.45, 3.0) + float(hold.get(str(si), 0))
+        dur = max(t + 0.15, 2.6) + float(hold.get(str(si), 0))
         audio = np.concatenate(parts); audio = np.pad(audio, (0, int(SR * dur) - len(audio)))
         sf.write(f'{short_dir}/vo{si}.wav', audio, SR)
         out.append({'dur': round(dur, 3), 'caps': caps})
@@ -238,13 +238,35 @@ def wobble(t, t0, amp=0.12, freq=9, decay=6):
     if t < t0: return 1.0
     d = t - t0; return 1 + amp * math.sin(d * freq) * math.exp(-d * decay)
 
-def _groups(text, max_words=3, max_chars=16):
-    ws, out, cur = text.replace('…', '').split(), [], []
-    for w in ws:
-        if cur and (len(cur) >= max_words or len(' '.join(cur + [w])) > max_chars):
-            out.append(cur); cur = []
-        cur.append(w)
-    if cur: out.append(cur)
+_DANGLE = {'a', 'an', 'the', 'and', 'or', 'but', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'like', 'than',
+           'so', 'those', 'these', 'that', 'this', 'just', 'its', "it's", 'is', 'are', 'from', 'into', 'as', 'my', 'your', 'their'}
+
+def _groups(text, max_words=3, max_chars=18):
+    """Split caption text into 1–3 word groups at the most natural phrase breaks (best-scoring split):
+    prefer breaking after punctuation, never end a group on a little word ('the', 'and', 'like'…),
+    avoid lone short words."""
+    ws = text.replace('…', ' ').split(); n = len(ws)
+    def cost(i, j):                      # group = ws[i:j]
+        g = ws[i:j]; txt = ' '.join(g)
+        if len(g) > max_words or (len(txt) > max_chars and len(g) > 1): return 1e9
+        c = 1.0
+        last = g[-1]
+        if j < n:
+            if last[-1] in ',.:!?;': c -= 1.5
+            elif last.lower().strip(',.:!?') in _DANGLE: c += 6
+            else: c += 1.0
+        if len(g) == 1 and len(g[0]) < 7: c += 2.5
+        for w in g[:-1]:
+            if w[-1] in '.:!?;': c += 4     # don't run across a sentence break
+            elif w[-1] == ',': c += 1.5
+        return c
+    best = [0.0] + [1e18] * n; prev = [0] * (n + 1)
+    for j in range(1, n + 1):
+        for i in range(max(0, j - max_words), j):
+            v = best[i] + cost(i, j)
+            if v < best[j]: best[j], prev[j] = v, i
+    out, j = [], n
+    while j > 0: out.insert(0, ws[prev[j]:j]); j = prev[j]
     return out
 
 _kc = {}
@@ -260,12 +282,18 @@ def _kc_layer(words, n, size, hi):
         if i < n:
             d.text((x, sw), w, font=f, fill=(hi if i == n - 1 else (255, 255, 255)) + (255,), stroke_width=sw, stroke_fill=(15, 15, 30, 255))
         x += widths[i] + sp
-    a = np.array(im); _kc[key] = a; return a
+    a = np.array(im)
+    sh = cv2.GaussianBlur(a[:, :, 3], (0, 0), 9).astype(np.float32) * 0.55   # soft shadow for light backgrounds
+    out = np.zeros_like(a); al = a[:, :, 3:4].astype(np.float32) / 255
+    out[:, :, :3] = (a[:, :, :3] * al).astype(np.uint8)
+    out[:, :, 3] = np.clip(a[:, :, 3] + sh * (1 - al[:, :, 0]), 0, 255).astype(np.uint8)
+    _kc[key] = out; return out
 
-def kinetic_captions(fr, t, scene_timing, y=1470, size=96, hi=(255, 214, 80)):
+def kinetic_captions(fr, t, scene_timing, y=1470, size=86, hi=(255, 214, 80)):
     """Word-by-word captions: 1–3 big words at a time, newest word highlighted.
     Word times are spread over each chunk's spoken duration by word length."""
-    for c, t0, *rest in scene_timing['caps']:
+    caps = scene_timing['caps']; last_real = max([j for j, c in enumerate(caps) if c[0]] or [-1])
+    for ci, (c, t0, *rest) in enumerate(caps):
         if not c: continue
         dur = rest[0] if rest else 2.0
         groups = _groups(c); words = [w for g in groups for w in g]
@@ -273,7 +301,10 @@ def kinetic_captions(fr, t, scene_timing, y=1470, size=96, hi=(255, 214, 80)):
         starts = t0 + np.concatenate([[0], np.cumsum(wts)[:-1]]) / wts.sum() * dur
         k = 0
         for g in groups:
-            g0 = starts[k]; g1 = starts[k + len(g)] if k + len(g) < len(words) else t0 + dur + 0.25
+            g0 = starts[k]
+            if k + len(g) < len(words): g1 = starts[k + len(g)]
+            elif ci == last_real: g1 = scene_timing.get('dur', 99)      # last words stay until the cut
+            else: g1 = caps[ci + 1][1] if ci + 1 < len(caps) else t0 + dur + 0.25
             if g0 <= t < g1:
                 n = sum(1 for j in range(len(g)) if starts[k + j] <= t)
                 sc = lerp(1.12, 1.0, ease((t - starts[k + n - 1]) / 0.12)) if n == 1 else 1.0
@@ -312,8 +343,29 @@ def make_music_upbeat(path, D, seed=0, bpm=112):
             x = tt(beat * 4); env = np.minimum(x / 0.3, 1) * np.exp(-x * 0.5)
             pad = sum(np.sin(2 * np.pi * n2f(root + ch + iv) * x) for iv in (0, 4, 7)) * env * 0.035
             add(pad.astype(np.float32), t0)
-    tv = np.arange(N) / SR; out *= np.clip((D - tv) / 1.5, 0, 1)
+    tv = np.arange(N) / SR; out *= np.clip((D - tv) / 1.5, 0, 1) * np.clip(tv / 0.03, 0, 1)
     out = np.tanh(out * 1.4); out = out / np.abs(out).max() * 0.6
     pcm = (out * 32767).astype(np.int16)
+    with wave.open(path, 'wb') as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(np.stack([pcm, pcm], 1).tobytes())
+
+
+def make_sfx(path, D, events):
+    """events: [(time_s, 'boom'|'whoosh'|'pop')] -> one stereo wav the length of the video."""
+    import wave
+    SR = 44100; N = int(SR * D); out = np.zeros(N, np.float32); rng = np.random.default_rng(7)
+    for at, kind in events:
+        if kind == 'boom':
+            x = np.arange(int(SR * 2.2)) / SR
+            low = np.sin(2 * np.pi * (38 + 40 * np.exp(-x * 6)) * x) * np.exp(-x * 2.2)
+            nz = rng.normal(0, 1, len(x)).astype(np.float32); nz = np.convolve(nz, np.ones(60) / 60, 'same') * 6
+            sig = (low * 0.9 + nz * np.exp(-x * 3.5) * 0.5) * np.minimum(x / 0.005, 1)
+        elif kind == 'whoosh':
+            x = np.arange(int(SR * 0.5)) / SR; nz = rng.normal(0, 1, len(x)); nz = np.convolve(nz, np.ones(25) / 25, 'same') * 4
+            sig = nz * np.sin(np.pi * x / 0.5) ** 2 * 0.35
+        else:
+            x = np.arange(int(SR * 0.15)) / SR; sig = np.sin(2 * np.pi * (600 - 2500 * x) * x) * np.exp(-x * 40) * 0.4
+        i = int(at * SR); j = min(N, i + len(sig)); out[i:j] += sig[:j - i].astype(np.float32)
+    out = np.tanh(out * 1.2) * 0.8; pcm = (out * 32767).astype(np.int16)
     with wave.open(path, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(np.stack([pcm, pcm], 1).tobytes())
