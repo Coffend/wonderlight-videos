@@ -1,9 +1,9 @@
-"""Wonderlight Shorts drawing + assembly helpers.
+"""Whyzzle Shorts drawing + assembly helpers.
 
 Frames are RGB uint8 numpy arrays, 1080x1920, 30 fps. Draw shapes with cv2 (LINE_AA),
 text with text_layer()/paste()/pop(). Every scene function is fn(t) -> frame.
 """
-import math, os, json, random, subprocess
+import math, os, re, json, random, subprocess
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 
@@ -139,16 +139,25 @@ def sparkle(fr, cx, cy, R, col):
     cv2.fillPoly(fr, [np.array(pts, np.int32)], col, L)
 
 def end_card(t, bg):
-    """Standard last scene: Follow Wonderlight."""
+    """Standard last scene: Follow Whyzzle."""
     fr = (bg.astype(np.uint16) * 6 // 10).astype(np.uint8)
     sparkle(fr, 540, 620, 90 * ease(t / 0.5), (255, 226, 160))
     pop(fr, text_layer('Follow', 68, (255, 255, 255), FB), 540, 780, t, 0.15)
-    pop(fr, text_layer('WONDERLIGHT', 118, (255, 214, 140), FB, stroke=6, scol=(30, 20, 60), maxw=1060), 540, 910, t, 0.35)
+    pop(fr, text_layer('WHYZZLE', 150, (255, 214, 140), FB, stroke=7, scol=(30, 20, 60), maxw=1060), 540, 915, t, 0.35)
     pop(fr, text_layer('for something new every day.', 56, (230, 230, 255), FM), 540, 1040, t, 0.6)
     return fr
 
 # ---------- voice ----------
 VOICE, SPEED = 'af_heart', 1.08   # locked channel narrator (user approved)
+
+def speak(k, text):
+    """Kokoro reads 'Whyzzle' as 'whizzle'; force the right sound (why-zul)."""
+    if 'whyzzle' in text.lower():
+        ph = k.tokenizer.phonemize(re.sub('(?i)whyzzle', 'Wyzzle', text), 'en-us').replace('wˈɪzəl', 'wˈaɪzəl')
+        a, _ = k.create(ph, voice=VOICE, speed=SPEED, lang='en-us', is_phonemes=True)
+    else:
+        a, _ = k.create(text, voice=VOICE, speed=SPEED, lang='en-us')
+    return a
 
 def make_voice(short_dir, model_dir='/tmp/kokoro'):
     """script.json: {"scenes": [[[caption, spoken], ...], ...]}  -> vo{i}.wav + timing.json"""
@@ -161,7 +170,7 @@ def make_voice(short_dir, model_dir='/tmp/kokoro'):
         t = 0.5 if si == 0 else 0.35
         parts, caps = [np.zeros(int(SR * t))], []
         for cap, say in chunks:
-            a, _ = k.create(say or cap, voice=VOICE, speed=SPEED, lang='en-us')
+            a = speak(k, say or cap)
             caps.append([cap, round(t, 2)]); parts += [a, np.zeros(int(SR * 0.25))]
             t += len(a) / SR + 0.25
         dur = max(t + 0.45, 3.0)

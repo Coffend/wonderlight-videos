@@ -1,6 +1,6 @@
-# Wonderlight videos
+# Whyzzle videos
 
-Finished Wonderlight Shorts. Each Short is two files in `videos/`:
+Finished Whyzzle Shorts. Each Short is two files in `videos/`:
 
 - `<date>-<slug>.mp4`: the video
 - `<date>-<slug>.json`: title, description, tags and the video path

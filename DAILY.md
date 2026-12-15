@@ -1,6 +1,6 @@
-# Daily Wonderlight Short: how to make one
+# Daily Whyzzle Short: how to make one
 
-Wonderlight is a faceless YouTube Shorts channel (@wonderlightshorts): short animated explainers
+Whyzzle is a faceless YouTube Shorts channel (channel name: Whyzzle): short animated explainers
 with a friendly AI narrator. The owner wants it hands-off, so each run must finish on its own.
 
 ## Steps
@@ -16,7 +16,8 @@ with a friendly AI narrator. The owner wants it hands-off, so each run must fini
 5. Write `shorts/<slug>/script.json` (see the flamingo example). 6–7 scenes:
    - scene 0: the hook question (caption "" — the title card shows it), spoken in under 3 s
    - 4–5 explanation scenes, each 1–2 caption chunks of [caption text, spoken text]
-   - last scene: caption "", spoken "Follow Wonderlight, for something new every day."
+   - last scene: caption "", spoken "Follow Whyzzle, for something new every day." (the narrator
+     helper fixes the pronunciation of "Whyzzle" automatically; don't say the name anywhere else)
    Target 28–45 s total. Plain, warm, curious tone. No clickbait lies.
 6. Write `shorts/<slug>/scenes.py`: `from lib import *`, `MOOD`, and `build(TM)` returning one
    function per scene. Use `header(fr, SERIES[...]['label'])`, `captions_for(fr, t, TM[i])`
@@ -29,7 +30,7 @@ with a friendly AI narrator. The owner wants it hands-off, so each run must fini
    Fix overlaps, off-screen drawings, unreadable text, floating figures. Then
    `python3 pipeline/render.py shorts/<slug>` → `videos/<slug>.mp4`.
 8. Write `videos/<slug>.json`:
-   `{"title": "... #shorts" (≤ 90 chars, 1 emoji ok), "description": 2 sentences + "New Short every day. Stay curious. ✨" + 3–5 hashtags incl. #wonderlight, "tags": [5–8], "video": "videos/<slug>.mp4", "posted": false}`
+   `{"title": "... #shorts" (≤ 90 chars, 1 emoji ok), "description": 2 sentences + "New Short every day. Stay curious. ✨" + 3–5 hashtags incl. #whyzzle, "tags": [5–8], "video": "videos/<slug>.mp4", "posted": false}`
 9. Add a row to `topics.md`.
 10. Commit everything with the message EXACTLY `Post Short: <slug>` and push to `main`.
     That commit is what tells the Zapier workflow to upload it. Never use that message for
