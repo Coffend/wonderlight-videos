@@ -15,10 +15,25 @@ def load(short_dir):
     TM = json.load(open(os.path.join(short_dir, 'timing.json')))
     return m, TM
 
+TRANS = 0.22   # seconds of the zoom "punch" at the start of a new shot
+
+def _punch(fn, enabled):
+    """Incoming shot starts 7% zoomed in and settles — no sideways movement."""
+    import cv2
+    def g(t):
+        fr = fn(t)
+        if not enabled or t >= TRANS: return fr
+        k = 1 + 0.07 * (1 - lib.ease(t / TRANS))
+        h, w = fr.shape[:2]; ch, cw = int(h / k), int(w / k); y0, x0 = (h - ch) // 2, (w - cw) // 2
+        return cv2.resize(fr[y0:y0 + ch, x0:x0 + cw], (w, h), interpolation=cv2.INTER_LINEAR)
+    return g
+
 def _one(args):
     short_dir, i = args
     m, TM = load(short_dir); fns = m.build(TM)
-    lib.render_scene(fns[i], TM[i]['dur'], os.path.join(short_dir, f'part{i}.mp4'))
+    same = getattr(m, 'SAME_VIEW', set())   # shot indexes that continue the previous shot's view (no punch)
+    fn = _punch(fns[i], i > 0 and i not in same and not getattr(m, 'NO_TRANSITIONS', False))
+    lib.render_scene(fn, TM[i]['dur'], os.path.join(short_dir, f'part{i}.mp4'))
     return i
 
 def main():
@@ -33,14 +48,16 @@ def main():
     assert len(m.build(TM)) == len(TM), 'one scene function per timing entry'
     with ProcessPoolExecutor(2) as ex: list(ex.map(_one, [(d, i) for i in range(len(TM))]))
     D = round(sum(s['dur'] for s in TM), 3)
-    lib.make_music(f'{d}/music.wav', D, getattr(m, 'MOOD', 'bright'), seed=hash(slug) % 1000)
+    mood = getattr(m, 'MOOD', 'bright'); seed = sum(map(ord, slug)) % 1000
+    if mood == 'upbeat': lib.make_music_upbeat(f'{d}/music.wav', D, seed)
+    else: lib.make_music(f'{d}/music.wav', D, mood, seed=seed)
     open(f'{d}/list.txt', 'w').write(''.join(f"file 'part{i}.mp4'\n" for i in range(len(TM))))
     run = lambda *a: subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *a], check=True)
     run(*sum([['-i', f'{d}/vo{i}.wav'] for i in range(len(TM))], []), '-filter_complex', f'concat=n={len(TM)}:v=0:a=1', f'{d}/vo.wav')
     run('-f', 'concat', '-safe', '0', '-i', f'{d}/list.txt', '-c', 'copy', f'{d}/v.mp4')
     os.makedirs('videos', exist_ok=True)
     run('-i', f'{d}/v.mp4', '-i', f'{d}/vo.wav', '-i', f'{d}/music.wav', '-filter_complex',
-        '[1:a]aresample=44100,volume=1.6[v];[2:a]volume=0.22[m];[v][m]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]',
+        '[1:a]aresample=44100,volume=1.6[v];[2:a]volume=' + str(getattr(m, 'MUSIC_VOL', 0.22)) + '[m];[v][m]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[a]',
         '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-ar', '44100', '-c:a', 'aac', '-b:a', '192k', '-shortest', f'videos/{slug}.mp4')
     print('wrote', f'videos/{slug}.mp4', D, 's')
 

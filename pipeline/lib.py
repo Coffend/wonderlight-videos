@@ -112,7 +112,7 @@ def caption(fr, s, t, t0, t1=None, col=(255, 255, 255)):
 
 def captions_for(fr, t, scene_timing):
     cs = scene_timing['caps']
-    for j, (c, t0) in enumerate(cs):
+    for j, (c, t0, *_) in enumerate(cs):
         t1 = cs[j + 1][1] if j + 1 < len(cs) else None
         if c: caption(fr, c, t, t0, t1)
 
@@ -148,15 +148,23 @@ def end_card(t, bg):
     return fr
 
 # ---------- voice ----------
-VOICE, SPEED = 'af_heart', 1.08   # locked channel narrator (user approved)
+VOICE, SPEED = 'af_heart:0.55+af_bella:0.45', 1.13   # female, smooth, upbeat (blend of two Kokoro voices)
+GAP = 0.2   # pause between caption chunks (s)
+
+def _voice(k):
+    if '+' not in VOICE and ':' not in VOICE: return VOICE
+    st = 0
+    for part in VOICE.split('+'):
+        name, w = (part.split(':') + ['1'])[:2]; st = st + k.get_voice_style(name) * float(w)
+    return st
 
 def speak(k, text):
     """Kokoro reads 'Whyzzle' as 'whizzle'; force the right sound (why-zul)."""
     if 'whyzzle' in text.lower():
         ph = k.tokenizer.phonemize(re.sub('(?i)whyzzle', 'Wyzzle', text), 'en-us').replace('wˈɪzəl', 'wˈaɪzəl')
-        a, _ = k.create(ph, voice=VOICE, speed=SPEED, lang='en-us', is_phonemes=True)
+        a, _ = k.create(ph, voice=_voice(k), speed=SPEED, lang='en-us', is_phonemes=True)
     else:
-        a, _ = k.create(text, voice=VOICE, speed=SPEED, lang='en-us')
+        a, _ = k.create(text, voice=_voice(k), speed=SPEED, lang='en-us')
     return a
 
 def make_voice(short_dir, model_dir='/tmp/kokoro'):
@@ -164,16 +172,16 @@ def make_voice(short_dir, model_dir='/tmp/kokoro'):
     import soundfile as sf
     from kokoro_onnx import Kokoro
     k = Kokoro(f'{model_dir}/kokoro-v1.0.int8.onnx', f'{model_dir}/voices-v1.0.bin')
-    sc = json.load(open(f'{short_dir}/script.json'))['scenes']
+    js = json.load(open(f'{short_dir}/script.json')); sc = js['scenes']; hold = js.get('hold', {})
     SR, out = 24000, []
     for si, chunks in enumerate(sc):
         t = 0.5 if si == 0 else 0.35
         parts, caps = [np.zeros(int(SR * t))], []
         for cap, say in chunks:
             a = speak(k, say or cap)
-            caps.append([cap, round(t, 2)]); parts += [a, np.zeros(int(SR * 0.25))]
-            t += len(a) / SR + 0.25
-        dur = max(t + 0.45, 3.0)
+            caps.append([cap, round(t, 2), round(len(a) / SR, 2)]); parts += [a, np.zeros(int(SR * GAP))]
+            t += len(a) / SR + GAP
+        dur = max(t + 0.45, 3.0) + float(hold.get(str(si), 0))
         audio = np.concatenate(parts); audio = np.pad(audio, (0, int(SR * dur) - len(audio)))
         sf.write(f'{short_dir}/vo{si}.wav', audio, SR)
         out.append({'dur': round(dur, 3), 'caps': caps})
@@ -218,3 +226,94 @@ def render_scene(fn, dur, out):
     p.stdin.close()
     if p.wait() == 0: os.replace(tmp, out)
     else: raise RuntimeError('ffmpeg failed for ' + out)
+
+
+# ---------- punchy style (3D low-poly look) ----------
+def bounce(x):
+    """Overshooting ease-out (squash & stretch feel)."""
+    x = clamp(x); return 1 - math.cos(x * math.pi * 2.5) * math.exp(-5 * x) if x < 1 else 1.0
+
+def wobble(t, t0, amp=0.12, freq=9, decay=6):
+    """Scale multiplier that springs after an impact at t0."""
+    if t < t0: return 1.0
+    d = t - t0; return 1 + amp * math.sin(d * freq) * math.exp(-d * decay)
+
+def _groups(text, max_words=3, max_chars=16):
+    ws, out, cur = text.replace('…', '').split(), [], []
+    for w in ws:
+        if cur and (len(cur) >= max_words or len(' '.join(cur + [w])) > max_chars):
+            out.append(cur); cur = []
+        cur.append(w)
+    if cur: out.append(cur)
+    return out
+
+_kc = {}
+def _kc_layer(words, n, size, hi):
+    """Group of words laid out once; first n-1 white, nth highlighted, rest hidden."""
+    key = (tuple(words), n, size, hi)
+    if key in _kc: return _kc[key]
+    f = ImageFont.truetype(FB, size); sw = 9; sp = f.getlength(' ')
+    widths = [f.getlength(w) for w in words]; total = sum(widths) + sp * (len(words) - 1)
+    im = Image.new('RGBA', (int(total) + 2 * sw + 8, int(size * 1.3) + 2 * sw), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    x = sw
+    for i, w in enumerate(words):
+        if i < n:
+            d.text((x, sw), w, font=f, fill=(hi if i == n - 1 else (255, 255, 255)) + (255,), stroke_width=sw, stroke_fill=(15, 15, 30, 255))
+        x += widths[i] + sp
+    a = np.array(im); _kc[key] = a; return a
+
+def kinetic_captions(fr, t, scene_timing, y=1470, size=96, hi=(255, 214, 80)):
+    """Word-by-word captions: 1–3 big words at a time, newest word highlighted.
+    Word times are spread over each chunk's spoken duration by word length."""
+    for c, t0, *rest in scene_timing['caps']:
+        if not c: continue
+        dur = rest[0] if rest else 2.0
+        groups = _groups(c); words = [w for g in groups for w in g]
+        wts = np.array([len(w) + 2 for w in words], float)
+        starts = t0 + np.concatenate([[0], np.cumsum(wts)[:-1]]) / wts.sum() * dur
+        k = 0
+        for g in groups:
+            g0 = starts[k]; g1 = starts[k + len(g)] if k + len(g) < len(words) else t0 + dur + 0.25
+            if g0 <= t < g1:
+                n = sum(1 for j in range(len(g)) if starts[k + j] <= t)
+                sc = lerp(1.12, 1.0, ease((t - starts[k + n - 1]) / 0.12)) if n == 1 else 1.0
+                paste(fr, _kc_layer(g, n, size, hi), 540, y, 1.0, sc)
+            k += len(g)
+
+def make_music_upbeat(path, D, seed=0, bpm=112):
+    """Catchy, bright backing track: kick/clap/hats, bass, pluck hook, pads."""
+    import wave
+    SR = 44100; N = int(SR * D); out = np.zeros(N, np.float32); rng = random.Random(seed)
+    beat = 60 / bpm; n2f = lambda m: 440 * 2 ** ((m - 69) / 12)
+    keys = [[0, 7, 9, 5], [0, 5, 9, 7], [9, 5, 0, 7]]; prog = keys[seed % 3]; root = 57 + rng.choice([0, 2, 3, 5])
+    scale = [0, 2, 4, 7, 9, 12, 14]
+    hook = [rng.choice(scale) for _ in range(8)]
+    def add(sig, at):
+        i = int(at * SR); j = min(N, i + len(sig))
+        if i < N: out[i:j] += sig[:j - i]
+    tt = lambda d: np.arange(int(SR * d)) / SR
+    x = tt(0.35); kick = (np.sin(2 * np.pi * (50 + 120 * np.exp(-x * 30)) * x) * np.exp(-x * 9)).astype(np.float32) * 0.9
+    x = tt(0.2); clap = (np.random.default_rng(1).uniform(-1, 1, len(x)) * np.exp(-x * 25)).astype(np.float32) * 0.35
+    x = tt(0.05); hat = (np.random.default_rng(2).uniform(-1, 1, len(x)) * np.exp(-x * 90)).astype(np.float32) * 0.12
+    nb = int(D / beat) + 1
+    for b in range(nb):
+        t0 = b * beat; bar = b // 4; ch = prog[bar % 4]
+        if t0 > 0.2: add(kick, t0)
+        if b % 2 == 1: add(clap, t0)
+        add(hat, t0 + beat / 2); add(hat * 0.6, t0)
+        x = tt(beat * 0.9); f = n2f(root - 12 + ch)
+        bass = (np.sign(np.sin(2 * np.pi * f * x)) * 0.5 + np.sin(2 * np.pi * f * x)) * np.exp(-x * 4) * 0.13
+        add(bass.astype(np.float32), t0 + (beat / 2 if b % 4 == 3 else 0))
+        for half in (0, 1):
+            note = root + 12 + ch + hook[(b * 2 + half) % 8]; x = tt(0.3)
+            pl = (np.sin(2 * np.pi * n2f(note) * x) + 0.3 * np.sin(4 * np.pi * n2f(note) * x)) * np.exp(-x * 12) * 0.09
+            if (b * 2 + half) % 3 != 2: add(pl.astype(np.float32), t0 + half * beat / 2)
+        if b % 4 == 0:
+            x = tt(beat * 4); env = np.minimum(x / 0.3, 1) * np.exp(-x * 0.5)
+            pad = sum(np.sin(2 * np.pi * n2f(root + ch + iv) * x) for iv in (0, 4, 7)) * env * 0.035
+            add(pad.astype(np.float32), t0)
+    tv = np.arange(N) / SR; out *= np.clip((D - tv) / 1.5, 0, 1)
+    out = np.tanh(out * 1.4); out = out / np.abs(out).max() * 0.6
+    pcm = (out * 32767).astype(np.int16)
+    with wave.open(path, 'wb') as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(np.stack([pcm, pcm], 1).tobytes())
