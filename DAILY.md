@@ -55,6 +55,7 @@ The flamingo and sky-blue folders are the OLD flat 2D style; don't imitate them.
 - Bubbles/fizz inside a container stay inside its silhouette (see the volcano Short's soda bottle).
 - Facts: say "some" when it's only sometimes true (e.g. *some* volcanoes explode; others ooze).
 - Don't use whole-frame zoom/whip transitions (they move the header); just cut, and keep motion inside shots.
+- Floors/tables must sit fully in front of the camera (no vertex behind it, corners not far off-screen), or `render()` silently drops them and everything on them floats; check that the floor actually shows in stills.
 
 7. `python3 pipeline/voice.py shorts/<slug>`, then stills:
    `python3 pipeline/render.py shorts/<slug> still 0:2 1:3 ...` — LOOK at them (Read the PNGs).

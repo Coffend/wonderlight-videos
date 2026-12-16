@@ -1,0 +1,18 @@
+{
+ "series": "nature",
+ "hold": {"5": 1.0},
+ "scenes": [
+  [["", "Ever wondered why the ocean is so salty?"]],
+  [["It all starts with rain!", "It all starts with rain!"],
+   ["Rain is a tiny bit acidic…", "Rain is a tiny bit acidic,"],
+   ["…so it slowly wears away rocks.", "so it slowly wears away rocks."]],
+  [["That frees tiny bits of salt…", "That frees tiny bits of salt,"],
+   ["…and rivers carry them all the way to the sea!", "and rivers carry them all the way to the sea!"]],
+  [["Here's the fun part: when the sun warms the sea, water evaporates…", "Here's the fun part. When the sun warms the sea, water evaporates,"],
+   ["…but the salt stays behind!", "but the salt stays behind!"]],
+  [["Rivers keep bringing more and more…", "Rivers keep bringing more and more,"],
+   ["…so over a long, long time, the salt adds up!", "so over a long, long time, the salt adds up!"]],
+  [["Now every liter of seawater holds about 35 grams of salt!", "Now every liter of seawater holds about thirty-five grams of salt!"]],
+  [["", "Follow Whyzzle, for something new every day!"]]
+ ]
+}
