@@ -6,3 +6,4 @@
 | 2026-12-14 | nature | 2026-12-14-why-are-flamingos-pink | Why are flamingos pink? (carotenoids in diet) |
 | 2026-12-15 | how-it-works | 2026-12-15-why-do-volcanoes-erupt | Why do volcanoes erupt? (buoyant magma + gas bubbles) — first 3D low-poly Short |
 | 2026-12-16 | nature | 2026-12-16-why-is-the-ocean-salty | Why is the ocean salty? (rain weathers rocks, rivers carry salts, evaporation leaves them behind) |
+| 2026-12-17 | how-it-works | 2026-12-17-how-do-hot-air-balloons-fly | How do hot air balloons fly? (heated air spreads out and some escapes, so the balloon is lighter than cool air; buoyancy lifts it; vent at the top to descend) |

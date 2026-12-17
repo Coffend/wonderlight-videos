@@ -1,0 +1,17 @@
+{
+ "series": "how-it-works",
+ "hold": {"4": 0.8},
+ "scenes": [
+  [["", "Ever wondered how a hot air balloon flies, with no wings at all?"]],
+  [["It's all about the air inside!", "It's all about the air inside!"],
+   ["A big burner blasts hot flames up into the balloon…", "A big burner blasts hot flames up into the balloon,"]],
+  [["When air heats up, its tiny molecules zoom around faster…", "When air heats up, its tiny molecules zoom around faster,"],
+   ["…spread out, and some even escape!", "spread out, and some even escape!"]],
+  [["So a balloon full of hot air is lighter than the same amount of cool air.", "So a balloon full of hot air is lighter than the same amount of cool air."]],
+  [["And here's the fun part! The heavier cool air all around pushes it up…", "And here's the fun part! The heavier cool air all around pushes it up,"],
+   ["…and up, and AWAY!", "and up, and away!"]],
+  [["To come back down, the pilot lets some hot air out the top…", "To come back down, the pilot lets some hot air out the top,"],
+   ["…and the balloon gently sinks.", "and the balloon gently sinks."]],
+  [["", "Follow Whyzzle, for something new every day!"]]
+ ]
+}
