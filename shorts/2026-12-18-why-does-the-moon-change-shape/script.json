@@ -1,0 +1,17 @@
+{
+ "series": "space",
+ "hold": {"4": 0.8},
+ "scenes": [
+  [["", "Ever wondered why the Moon keeps changing shape?"]],
+  [["Here's the secret: the Moon doesn't make its own light…", "Here's the secret. The Moon doesn't make its own light,"],
+   ["…it shines because sunlight bounces off it!", "it shines because sunlight bounces off it!"]],
+  [["So the half facing the Sun is always lit…", "So the half facing the Sun is always lit,"],
+   ["…and the other half is dark.", "and the other half is dark."]],
+  [["Now, the Moon travels around Earth, about once a month.", "Now, the Moon travels around Earth, about once a month."]],
+  [["Here's the fun part! From Earth, we see more and more of its sunny side…", "Here's the fun part! From Earth, we see more and more of its sunny side,"],
+   ["…a thin crescent, a half, then a big, bright full Moon!", "a thin crescent, a half, then a big, bright full Moon!"]],
+  [["It's not Earth's shadow at all, just a change of view!", "It's not Earth's shadow at all, just a change of view!"],
+   ["And it all repeats every 29 and a half days.", "And it all repeats every twenty-nine and a half days."]],
+  [["", "Follow Whyzzle, for something new every day!"]]
+ ]
+}

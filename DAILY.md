@@ -57,6 +57,7 @@ The flamingo and sky-blue folders are the OLD flat 2D style; don't imitate them.
 - Don't use whole-frame zoom/whip transitions (they move the header); just cut, and keep motion inside shots.
 - Floors/tables must sit fully in front of the camera (no vertex behind it, corners not far off-screen), or `render()` silently drops them and everything on them floats; check that the floor actually shows in stills.
 - Big landscapes (a 100+ unit ground grid) and scattered trees: `casts=False`, or the shadow map stretches over the whole world and every shadow turns blocky; keep background objects (extra balloons, clouds) fully in frame or fully out, and never overlapping the hero.
+- Orbit/phase diagrams: drive the body's position and any counter/label from ONE variable, and check the geometry (new Moon sits between Earth and Sun; lit side always faces the Sun); animate phases continuously, no holds-then-snaps.
 
 7. `python3 pipeline/voice.py shorts/<slug>`, then stills:
    `python3 pipeline/render.py shorts/<slug> still 0:2 1:3 ...` — LOOK at them (Read the PNGs).
