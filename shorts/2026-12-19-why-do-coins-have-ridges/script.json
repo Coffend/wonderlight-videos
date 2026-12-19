@@ -1,0 +1,16 @@
+{
+ "series": "money",
+ "hold": {"3": 0.6},
+ "scenes": [
+  [["", "Ever wondered why some coins have tiny ridges around the edge?"]],
+  [["Long ago, lots of coins were made of real silver and gold…", "Long ago, lots of coins were made of real silver and gold,"],
+   ["…so the metal itself was what made them valuable!", "so the metal itself was what made them valuable!"]],
+  [["But sneaky people scraped tiny slivers off the edges…", "But sneaky people scraped tiny slivers off the edges,"],
+   ["…and kept that shiny metal for themselves!", "and kept that shiny metal for themselves!"]],
+  [["Here's the fun part! Ridges all around the edge…", "Here's the fun part! Ridges all around the edge,"],
+   ["…made any scraping super easy to spot!", "made any scraping super easy to spot!"]],
+  [["Today's coins aren't silver anymore, but the ridges stuck around…", "Today's coins aren't silver anymore, but the ridges stuck around,"],
+   ["…and they help people tell coins apart just by touch!", "and they help people tell coins apart, just by touch!"]],
+  [["", "Follow Whyzzle, for something new every day!"]]
+ ]
+}
