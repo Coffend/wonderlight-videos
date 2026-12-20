@@ -9,3 +9,4 @@
 | 2026-12-17 | how-it-works | 2026-12-17-how-do-hot-air-balloons-fly | How do hot air balloons fly? (heated air spreads out and some escapes, so the balloon is lighter than cool air; buoyancy lifts it; vent at the top to descend) |
 | 2026-12-18 | space | 2026-12-18-why-does-the-moon-change-shape | Why does the Moon change shape? (Sun always lights half; as the Moon orbits Earth we see more or less of the lit half; not Earth's shadow; ~29.5-day cycle) |
 | 2026-12-19 | money | 2026-12-19-why-do-coins-have-ridges | Why do coins have ridges? (old gold/silver coins were worth their metal; people clipped edges; reeded edges made clipping obvious; ridges stayed and help people tell coins apart by touch) |
+| 2026-12-20 | body | 2026-12-20-why-do-we-get-goosebumps | Why do we get goosebumps? (tiny arrector pili muscles pull hairs upright when cold or emotional; fluffed fur traps warm air in furry animals; mostly a leftover in humans; music can trigger them) |

@@ -1,0 +1,18 @@
+{
+ "series": "body",
+ "hold": {"2": 0.8, "3": 0.6},
+ "scenes": [
+  [["", "Ever wondered why you get goosebumps?"]],
+  [["Every hair on your skin grows out of a tiny pocket…", "Every hair on your skin grows out of a tiny pocket,"],
+   ["…with its own teeny-tiny muscle!", "with its own teeny-tiny muscle!"]],
+  [["When you get cold, those muscles squeeze…", "When you get cold, those muscles squeeze,"],
+   ["…and pull each hair straight up. Bump!", "and pull each hair straight up. Bump!"]],
+  [["For furry animals, that's super handy!", "For furry animals, that's super handy!"],
+   ["Fluffed-up fur traps warm air, like a cozy blanket.", "Fluffed-up fur traps warm air, like a cozy blanket."]],
+  [["But we lost most of our fur long ago…", "But we lost most of our fur long ago,"],
+   ["…so for us, goosebumps are mostly a leftover!", "so for us, goosebumps are mostly a leftover!"]],
+  [["And here's the fun part: big feelings can trigger them too…", "And here's the fun part. Big feelings can trigger them too,"],
+   ["…like when a song gives you chills!", "like when a song gives you chills!"]],
+  [["", "Follow Whyzzle, for something new every day!"]]
+ ]
+}
