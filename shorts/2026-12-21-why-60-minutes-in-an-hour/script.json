@@ -1,0 +1,71 @@
+{
+ "series": "history",
+ "hold": {
+  "2": 0.4,
+  "5": 1.0
+ },
+ "scenes": [
+  [
+   [
+    "",
+    "Ever wondered why an hour has sixty minutes, and not a hundred?"
+   ]
+  ],
+  [
+   [
+    "Thank ancient Mesopotamia!",
+    "Thank ancient Mesopotamia!"
+   ],
+   [
+    "Thousands of years ago, the Sumerians and Babylonians counted in sixties, not tens.",
+    "Thousands of years ago, the Sumerians and Babylonians counted in sixties, not tens."
+   ]
+  ],
+  [
+   [
+    "Why sixty? It splits so neatly!",
+    "Why sixty? It splits so neatly!"
+   ],
+   [
+    "Halves, thirds, quarters, fifths, sixths! No messy leftovers!",
+    "Halves, thirds, quarters, fifths, sixths. No messy leftovers!"
+   ]
+  ],
+  [
+   [
+    "Then the ancient Egyptians split the day into twelve hours of daylight…",
+    "Then the ancient Egyptians split the day into twelve hours of daylight,"
+   ],
+   [
+    "…and twelve hours of night!",
+    "and twelve hours of night!"
+   ]
+  ],
+  [
+   [
+    "Much later, astronomers used those sixties…",
+    "Much later, astronomers used those sixties,"
+   ],
+   [
+    "…to split each hour into sixty parts.",
+    "to split each hour into sixty parts."
+   ]
+  ],
+  [
+   [
+    "In Latin, the first small part was the 'minute' part…",
+    "In Latin, the first small part was the minute part."
+   ],
+   [
+    "…and the second small part? That became the SECOND!",
+    "And the second small part? That became, the second!"
+   ]
+  ],
+  [
+   [
+    "",
+    "Follow Whyzzle, for something new every day!"
+   ]
+  ]
+ ]
+}
