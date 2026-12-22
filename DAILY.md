@@ -62,6 +62,8 @@ The flamingo and sky-blue folders are the OLD flat 2D style; don't imitate them.
 - Raised features (goosebumps, mounds) sit centred on what makes them (each hair exits the peak of its bump); a connector like a muscle overlaps slightly into both parts it joins and tucks behind the part it grabs.
 - Orbit/phase diagrams: drive the body's position and any counter/label from ONE variable, and check the geometry (new Moon sits between Earth and Sun; lit side always faces the Sun); animate phases continuously, no holds-then-snaps.
 - Two-line callouts ("pars minuta prima" + "= MINUTE"): start the leader line below the whole label block so it never strikes through the text, and keep pointer hands/targets visually apart (don't let two named hands overlap).
+- Tall tapered lathes (trunks) and long rods: `Mesh.orient()` uses the whole-mesh centroid and can flip side faces inside-out; orient lathe faces radially and split long rods into short rings (~0.35 units). A branch meeting a trunk gets a bark collar/knot so the joint doesn't read as a cut plank.
+- Stems hanging from a sloped/tapered twig: compute the twig's real y AND z at the attach point and start the stem just below the twig's centre (thinner than the twig), or it pokes through the top or sits in front.
 
 7. `python3 pipeline/voice.py shorts/<slug>`, then stills:
    `python3 pipeline/render.py shorts/<slug> still 0:2 1:3 ...` — LOOK at them (Read the PNGs).
