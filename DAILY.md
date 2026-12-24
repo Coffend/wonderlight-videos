@@ -66,6 +66,8 @@ The flamingo and sky-blue folders are the OLD flat 2D style; don't imitate them.
 - Stems hanging from a sloped/tapered twig: compute the twig's real y AND z at the attach point and start the stem just below the twig's centre (thinner than the twig), or it pokes through the top or sits in front.
 - See-through liquids/glass: render the liquid as a separate layer and blend it only where it is front-most (mask render with submerged solids in black), so floating items above the surface stay untinted; draw the table first and its contact shadow after it, or the table render covers the shadow. Iceberg-style "90% underwater" visuals must actually show only a small tip above the waterline.
 
+- Callout leader lines start beside the label (right edge when the target is to the side), never running through the letters; caption groups that split a phrase ("an old | nail") can be hand-set in scenes.py by overriding `lib._groups` for that chunk (see the Mars Short).
+
 7. `python3 pipeline/voice.py shorts/<slug>`, then stills:
    `python3 pipeline/render.py shorts/<slug> still 0:2 1:3 ...` — LOOK at them (Read the PNGs).
    Fix every rule above, then `python3 pipeline/render.py shorts/<slug>` → `videos/<slug>.mp4` (~5 min).

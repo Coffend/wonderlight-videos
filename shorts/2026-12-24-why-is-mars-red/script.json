@@ -1,0 +1,18 @@
+{
+ "series": "space",
+ "hold": {"5": 0.8},
+ "scenes": [
+  [["", "Ever wondered why Mars is red?"]],
+  [["Mars is covered in dusty rocks…", "Mars is covered in dusty rocks,"],
+   ["…and they're packed with iron!", "and they're packed with iron!"]],
+  [["When iron meets oxygen and water…", "When iron meets oxygen and water,"],
+   ["…it rusts, like an old nail left out in the rain!", "it rusts, like an old nail left out in the rain!"]],
+  [["That's what happened to the iron on Mars…", "That's what happened to the iron on Mars,"],
+   ["…turning its rocks and dust a rusty red!", "turning its rocks and dust a rusty red!"]],
+  [["Then winds spread that fine, rusty dust all around the planet!", "Then winds spread that fine, rusty dust all around the planet!"],
+   ["It even tints the sky a butterscotch color!", "It even tints the sky a butterscotch color!"]],
+  [["Here's the fun part: the red is often just skin-deep!", "Here's the fun part! The red is often just skin-deep!"],
+   ["When a rover drilled into a rock, the powder inside was gray!", "When a rover drilled into a rock, the powder inside was gray!"]],
+  [["", "Follow Whyzzle, for something new every day!"]]
+ ]
+}
