@@ -1,0 +1,19 @@
+{
+ "series": "nature",
+ "hold": {"4": 0.6, "5": 0.6},
+ "scenes": [
+  [["", "Ever wondered why snow is white, when ice is clear?"]],
+  [["Snow is made of tiny ice crystals…", "Snow is made of tiny ice crystals,"],
+   ["…but a chunk of ice is see-through, like glass!", "but a chunk of ice is see-through, like glass!"]],
+  [["So let's zoom in on a snowflake!", "So let's zoom in on a snowflake!"],
+   ["It's covered in flat faces and sharp edges, like a tiny gem!", "It's covered in flat faces and sharp edges, like a tiny gem!"]],
+  [["When sunlight hits snow, it bounces off crystal after crystal…", "When sunlight hits snow, it bounces off crystal after crystal,"],
+   ["…zig-zagging every which way, and right back out!", "zig-zagging every which way, and right back out!"]],
+  [["Sunlight is a mix of every color…", "Sunlight is a mix of every color,"],
+   ["…and snow bounces them all back, together!", "and snow bounces them all back, together!"],
+   ["And all the colors mixed up look… white!", "And all the colors mixed up look, white!"]],
+  [["Here's the fun part: poke a deep hole in snow, and it looks blue inside!", "Here's the fun part! Poke a deep hole in snow, and it looks blue inside!"],
+   ["Ice soaks up a little red light, so deep down, more blue is left!", "Ice soaks up a little red light, so deep down, more blue is left!"]],
+  [["", "Follow Whyzzle, for something new every day!"]]
+ ]
+}
